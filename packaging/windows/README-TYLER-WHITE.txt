@@ -3,7 +3,7 @@ Custom build for Tyler White (based on sdrtrunk by Denny Sheirer)
 
 INSTALLATION
 1. Extract this ZIP completely.
-2. Open the extracted sdr-trunk folder.
+2. Open the extracted folder containing this README.
 3. Double-click Install-Tyler-White-Desktop.cmd once to create a desktop shortcut.
 4. Use the desktop shortcut to start sdrtrunk.
 
