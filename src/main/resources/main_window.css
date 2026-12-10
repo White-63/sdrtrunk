@@ -24,6 +24,38 @@
     -fx-background-color: -fx-background;
 }
 
+/* Tyler White Edition - light, tabbed layout accents */
+.tab-pane > .tab-header-area
+{
+    -fx-background-color: #EEEEEE;
+}
+
+.tab-pane > .tab-header-area > .tab-header-background
+{
+    -fx-background-color: #EEEEEE;
+}
+
+.tab-pane > .tab-header-area .tab
+{
+    -fx-background-color: #EEEEEE;
+    -fx-background-radius: 4 4 0 0;
+}
+
+.tab-pane > .tab-header-area .tab:selected
+{
+    -fx-background-color: #FFFFFF;
+}
+
+.table-view
+{
+    -fx-background-color: #FFFFFF;
+}
+
+.table-view .column-header
+{
+    -fx-background-color: #EEEEEE;
+}
+
 .main-window .main-hidden-bar
 {
     -fx-padding: 4 8 4 10;

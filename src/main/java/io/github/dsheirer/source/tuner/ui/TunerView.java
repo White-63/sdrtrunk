@@ -21,6 +21,7 @@ package io.github.dsheirer.source.tuner.ui;
 import io.github.dsheirer.gui.control.FrequencyEntry;
 import io.github.dsheirer.gui.table.ColumnConfigurationButton;
 import io.github.dsheirer.gui.table.TableColumnMonitor;
+import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.settings.Settings;
 import io.github.dsheirer.source.tuner.configuration.TunerConfigurationManager;
 import io.github.dsheirer.source.tuner.manager.DiscoveredNetworkTuner;
@@ -73,6 +74,8 @@ public class TunerView extends SplitPane implements DiscoveredTunerModel.ModelLi
     private static final PseudoClass STATUS_REMOVED = PseudoClass.getPseudoClass("removed");
 
     private final Settings mSettings;
+    private final TunerManager mTunerManager;
+    private final PlaylistManager mPlaylistManager;
     private final DiscoveredTunerModel mDiscoveredTunerModel;
     private final TunerConfigurationManager mTunerConfigurationManager;
     private final DiscoveredTunerEditor mDiscoveredTunerEditor;
@@ -83,12 +86,15 @@ public class TunerView extends SplitPane implements DiscoveredTunerModel.ModelLi
 
     /**
      * Constructs an instance.  Must be invoked on the JavaFX application thread.
-     * @param tunerManager for tuners
+     * @param tunerManager for tuners and quick setup
+     * @param playlistManager for channel configuration and processing
      * @param settings for tuner editors and column settings
      */
-    public TunerView(TunerManager tunerManager, Settings settings)
+    public TunerView(TunerManager tunerManager, PlaylistManager playlistManager, Settings settings)
     {
         mSettings = settings;
+        mTunerManager = tunerManager;
+        mPlaylistManager = playlistManager;
         mDiscoveredTunerModel = tunerManager.getDiscoveredTunerModel();
         mTunerConfigurationManager = tunerManager.getTunerConfigurationManager();
         mDiscoveredTunerEditor = new DiscoveredTunerEditor(settings, tunerManager);
@@ -150,6 +156,11 @@ public class TunerView extends SplitPane implements DiscoveredTunerModel.ModelLi
         addButton.setTooltip(new Tooltip("Add a recording tuner that replays a baseband recording, or an rtl_tcp " +
                 "network tuner"));
 
+        Button quickSetup = new Button("Ottawa P25 Quick Setup");
+        quickSetup.setTooltip(new Tooltip("Create and start a P25 Phase 1 channel using a ready tuner"));
+        quickSetup.setOnAction(e -> new OttawaP25QuickSetupDialog(getScene().getWindow(), mTunerManager,
+                mPlaylistManager).show());
+
         mRemoveButton.setTooltip(new Tooltip("Remove the selected recording or network tuner"));
         mRemoveButton.setDisable(true);
         mRemoveButton.setOnAction(e -> removeTuner(mTableView.getSelectionModel().getSelectedItem()));
@@ -157,7 +168,7 @@ public class TunerView extends SplitPane implements DiscoveredTunerModel.ModelLi
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox toolbar = new HBox(addButton, mRemoveButton, spacer,
+        HBox toolbar = new HBox(addButton, mRemoveButton, quickSetup, spacer,
                 new ColumnConfigurationButton(mTableColumnMonitor, "Tuner Columns"));
         toolbar.getStyleClass().add("tuner-list-toolbar");
         toolbar.setAlignment(Pos.CENTER_LEFT);

@@ -19,6 +19,7 @@
 package io.github.dsheirer.module.decode.dmr;
 
 import com.google.common.eventbus.Subscribe;
+import io.github.dsheirer.channel.IChannelDescriptor;
 import io.github.dsheirer.channel.IBandChannelDescriptor;
 import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.Channel.ChannelType;
@@ -52,6 +53,7 @@ import io.github.dsheirer.module.decode.event.DecodeEventHistoryResponse;
 import io.github.dsheirer.module.decode.event.DecodeEventType;
 import io.github.dsheirer.module.decode.event.IDecodeEvent;
 import io.github.dsheirer.module.decode.event.IDecodeEventProvider;
+import io.github.dsheirer.module.decode.event.ActivitySummary;
 import io.github.dsheirer.module.decode.traffic.TrafficChannelManager;
 import io.github.dsheirer.sample.Listener;
 import io.github.dsheirer.source.SourceType;
@@ -65,6 +67,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.ReentrantLock;
@@ -147,6 +152,54 @@ public class DMRTrafficChannelManager extends TrafficChannelManager implements I
     public TalkerAliasManager getTalkerAliasManager()
     {
         return mTalkerAliasManager;
+    }
+
+    /**
+     * Adds currently active DMR calls to the decoder activity summary.
+     * Values come only from received DMR grant and traffic events.
+     */
+    public void addActiveTrafficSummary(ActivitySummary summary)
+    {
+        summary.section("Active Traffic");
+        ActivitySummary.Table table = summary.table("Frequency", "Timeslot", "Call", "Radio ID",
+            "Talkgroup", "Encryption", "Started");
+        Map<Long,IDecodeEvent> events = new LinkedHashMap<>();
+        events.putAll(mCallEventsTS1);
+        events.putAll(mCallEventsTS2);
+        SimpleDateFormat timestampFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        long now = System.currentTimeMillis();
+
+        for(Map.Entry<Long,IDecodeEvent> entry: events.entrySet())
+        {
+            IDecodeEvent event = entry.getValue();
+
+            if(event == null || event.getTimeStart() <= 0 ||
+                (event.getTimeEnd() > 0 ? now - event.getTimeEnd() : now - event.getTimeStart()) >
+                    EVENT_TIME_STALE_THRESHOLD)
+            {
+                continue;
+            }
+
+            Identifier radio = event.getIdentifierCollection() != null ?
+                event.getIdentifierCollection().getFromIdentifier() : null;
+            Identifier talkgroup = event.getIdentifierCollection() != null ?
+                event.getIdentifierCollection().getToIdentifier() : null;
+            String encryption = event.getIdentifierCollection() != null &&
+                event.getIdentifierCollection().getIdentifiers(io.github.dsheirer.identifier.Form.ENCRYPTION_KEY).stream()
+                    .anyMatch(identifier -> identifier instanceof io.github.dsheirer.identifier.encryption.EncryptionKeyIdentifier key &&
+                        key.isEncrypted()) ? "ENCRYPTED" : "Clear";
+            IChannelDescriptor descriptor = event.getChannelDescriptor();
+            long frequency = descriptor != null && descriptor.getDownlinkFrequency() > 0 ?
+                descriptor.getDownlinkFrequency() : entry.getKey();
+            String timeslot = event.hasTimeslot() ? "TS " + event.getTimeslot() : "Unknown";
+
+            table.row(ActivitySummary.mhz(frequency), timeslot,
+                event.getEventType() != null ? event.getEventType().getLabel() : "Call",
+                radio != null ? radio.toString() : "Unknown",
+                talkgroup != null ? talkgroup.toString() : "Unknown",
+                encryption,
+                timestampFormat.format(new Date(event.getTimeStart())));
+        }
     }
 
     /**

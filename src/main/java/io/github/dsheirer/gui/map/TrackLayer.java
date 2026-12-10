@@ -22,6 +22,7 @@ package io.github.dsheirer.gui.map;
 import io.github.dsheirer.alias.Alias;
 import io.github.dsheirer.icon.Icon;
 import io.github.dsheirer.icon.IconModel;
+import io.github.dsheirer.identifier.Identifier;
 import io.github.dsheirer.map.PlottableEntityHistory;
 import io.github.dsheirer.map.PlottableEntityModel;
 import io.github.dsheirer.map.TimestampedGeoPosition;
@@ -156,14 +157,28 @@ public class TrackLayer implements MapLayer
             }
 
             double iconWidth = drawIcon(gc, alias, x, y);
-            String label = alias != null ? alias.getName() : String.valueOf(entity.getIdentifier());
+            String identifier = entity.getIdentifier() != null ? entity.getIdentifier().toString() : "(no ID)";
+            String aliasName = alias != null ? alias.getName() : null;
+            String label = aliasName != null && !aliasName.isBlank() ?
+                aliasName + " (" + identifier + ")" : identifier;
             double labelX = x + iconWidth / 2.0 + 3;
-            gc.setStroke(LABEL_HALO);
-            gc.setLineWidth(3);
-            gc.strokeText(label, labelX, y);
-            gc.setFill(color);
-            gc.fillText(label, labelX, y);
+            Identifier talkgroup = entity.getIdentifierCollection().getToIdentifier();
+            drawLabel(gc, label, labelX, y - (talkgroup != null ? 6 : 0), color);
+
+            if(talkgroup != null)
+            {
+                drawLabel(gc, "TG " + talkgroup, labelX, y + 8, color);
+            }
         }
+    }
+
+    private static void drawLabel(GraphicsContext gc, String text, double x, double y, Color color)
+    {
+        gc.setStroke(LABEL_HALO);
+        gc.setLineWidth(3);
+        gc.strokeText(text, x, y);
+        gc.setFill(color);
+        gc.fillText(text, x, y);
     }
 
     /**

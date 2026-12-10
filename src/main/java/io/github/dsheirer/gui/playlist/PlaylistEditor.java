@@ -139,6 +139,14 @@ public class PlaylistEditor extends BorderPane
         }
     }
 
+    /**
+     * Selects the aliases tab for talkgroup and radio-ID alias management.
+     */
+    public void showAliases()
+    {
+        getTabPane().getSelectionModel().select(getAliasesTab());
+    }
+
     private MenuBar getMenuBar()
     {
         if(mMenuBar == null)

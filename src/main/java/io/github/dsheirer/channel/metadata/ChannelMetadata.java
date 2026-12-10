@@ -27,6 +27,7 @@ import io.github.dsheirer.identifier.Identifier;
 import io.github.dsheirer.identifier.IdentifierUpdateListener;
 import io.github.dsheirer.identifier.IdentifierUpdateNotification;
 import io.github.dsheirer.identifier.Role;
+import io.github.dsheirer.identifier.encryption.EncryptionKeyIdentifier;
 import io.github.dsheirer.identifier.configuration.AliasListConfigurationIdentifier;
 import io.github.dsheirer.identifier.configuration.ChannelNameConfigurationIdentifier;
 import io.github.dsheirer.identifier.configuration.DecoderTypeConfigurationIdentifier;
@@ -62,6 +63,9 @@ public class ChannelMetadata implements Listener<IdentifierUpdateNotification>, 
     private Identifier mTalkerAliasIdentifier;
     private Identifier mToIdentifier;
     private List<Alias> mToIdentifierAliases;
+    private EncryptionKeyIdentifier mEncryptionKeyIdentifier;
+    private long mFirstSeen;
+    private long mLastSeen;
     private Integer mTimeslot;
     private volatile Double mSignalLevel;
 
@@ -327,6 +331,29 @@ public class ChannelMetadata implements Listener<IdentifierUpdateNotification>, 
     }
 
     /**
+     * Encryption key/type identifier for the current call, when the decoder provides one.
+     */
+    public EncryptionKeyIdentifier getEncryptionKeyIdentifier()
+    {
+        return mEncryptionKeyIdentifier;
+    }
+
+    public boolean isEncrypted()
+    {
+        return mEncryptionKeyIdentifier != null && mEncryptionKeyIdentifier.isEncrypted();
+    }
+
+    public long getFirstSeen()
+    {
+        return mFirstSeen;
+    }
+
+    public long getLastSeen()
+    {
+        return mLastSeen;
+    }
+
+    /**
      * Registers the listener for receiving field update events
      */
     public void setUpdateEventListener(IChannelMetadataUpdateListener listener)
@@ -486,7 +513,28 @@ public class ChannelMetadata implements Listener<IdentifierUpdateNotification>, 
                 }
                 break;
             case USER:
-                if(identifier.getRole() == Role.FROM)
+                if(identifier instanceof EncryptionKeyIdentifier)
+                {
+                    if(update.isAdd() || update.isSilentAdd())
+                    {
+                        mEncryptionKeyIdentifier = (EncryptionKeyIdentifier)identifier;
+                        long now = System.currentTimeMillis();
+
+                        if(mFirstSeen == 0)
+                        {
+                            mFirstSeen = now;
+                        }
+
+                        mLastSeen = now;
+                    }
+                    else
+                    {
+                        mEncryptionKeyIdentifier = null;
+                    }
+
+                    broadcastUpdate(ChannelMetadataField.USER_ENCRYPTION);
+                }
+                else if(identifier.getRole() == Role.FROM)
                 {
                     if(identifier.getForm() == Form.TALKER_ALIAS)
                     {
@@ -495,6 +543,12 @@ public class ChannelMetadata implements Listener<IdentifierUpdateNotification>, 
                     else
                     {
                         mFromIdentifier = update.isAdd() ? identifier : null;
+                        if(update.isAdd())
+                        {
+                            long now = System.currentTimeMillis();
+                            mFirstSeen = mFirstSeen == 0 ? now : mFirstSeen;
+                            mLastSeen = now;
+                        }
 
                         if(mAliasList != null && mFromIdentifier != null)
                         {
@@ -511,6 +565,12 @@ public class ChannelMetadata implements Listener<IdentifierUpdateNotification>, 
                 else if(identifier.getRole() == Role.TO)
                 {
                     mToIdentifier = update.isAdd() ? identifier : null;
+                    if(update.isAdd())
+                    {
+                        long now = System.currentTimeMillis();
+                        mFirstSeen = mFirstSeen == 0 ? now : mFirstSeen;
+                        mLastSeen = now;
+                    }
 
                     if(mAliasList != null && mToIdentifier != null)
                     {

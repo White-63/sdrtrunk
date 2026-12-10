@@ -18,6 +18,7 @@
  */
 
 import org.beryx.runtime.RuntimeZipTask
+import org.beryx.runtime.data.TargetPlatform
 import org.gradle.internal.jvm.Jvm
 import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
 
@@ -422,6 +423,23 @@ tasks.named('runtime') {rt ->
 }
 
 /**
+ * Adds Tyler White setup helpers to Windows runtime distributions.
+ */
+tasks.named('runtime') {rt ->
+    rt.doLast {
+        rt.targetPlatforms.get().keySet().each { target ->
+            if(target.startsWith('windows-')) {
+                def image = new File(rt.imageDir.asFile, "${project.name}-${target}")
+                ['Install-Tyler-White-Desktop.cmd', 'README-TYLER-WHITE.txt'].each { name ->
+                    java.nio.file.Files.copy(file("packaging/windows/" + name).toPath(), new File(image, name).toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+        }
+    }
+}
+
+/**
  * Verifies that each runtime target image contains every module that the sdrtrunk jar requires, as reported by jdeps.
  * This guards against the runtime plugin's module auto-detection silently missing modules (e.g. when it can't parse
  * class files compiled for a newer Java version).
@@ -517,11 +535,34 @@ tasks.register('runtimeZipCurrent', RuntimeZipTask) {rt ->
  * Usage: ./gradlew runtimeZipWindows   (linux - using gradlew)
  */
 tasks.register('runtimeZipWindows', RuntimeZipTask) {rt ->
+    //Cross-platform jlink requires the host jlink and target JDK modules to come from the same JDK build.
+    TargetPlatform linkPlatform = new TargetPlatform(project, targetLinuxX86_64)
+    rt.extension.javaHome.set(linkPlatform.jdkDownload(jdk_download_linux_x86_64))
+    //Bound jlink's heap while cross-linking in memory-constrained environments.
+    rt.extension.addOptions('-J-Xmx512m')
+
     //Windows aarch64
     rt.extension.targetPlatform(targetWindowsAarch64) {
         jdkHome = jdkDownload(jdk_download_windows_aarch64)
     }
     //Windows x86-64
+    rt.extension.targetPlatform(targetWindowsX86_64) {
+        jdkHome = jdkDownload(jdk_download_windows_x86_64)
+    }
+
+    configure(rt, jvmArgsWindows)
+}
+
+/**
+ * Creates a Windows x86-64 release package without also building the Windows ARM image.
+ *
+ * Usage: ./gradlew runtimeZipWindowsX64
+ */
+tasks.register('runtimeZipWindowsX64', RuntimeZipTask) {rt ->
+    TargetPlatform linkPlatform = new TargetPlatform(project, targetLinuxX86_64)
+    rt.extension.javaHome.set(linkPlatform.jdkDownload(jdk_download_linux_x86_64))
+    rt.extension.addOptions('-J-Xmx512m')
+
     rt.extension.targetPlatform(targetWindowsX86_64) {
         jdkHome = jdkDownload(jdk_download_windows_x86_64)
     }

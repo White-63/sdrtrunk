@@ -32,6 +32,7 @@ import io.github.dsheirer.gui.table.ColumnConfigurationButton;
 import io.github.dsheirer.gui.table.TableColumnMonitor;
 import io.github.dsheirer.icon.IconModel;
 import io.github.dsheirer.identifier.Identifier;
+import io.github.dsheirer.identifier.Form;
 import io.github.dsheirer.identifier.decoder.ChannelStateIdentifier;
 import io.github.dsheirer.identifier.decoder.DecoderLogicalChannelNameIdentifier;
 import io.github.dsheirer.module.ProcessingChain;
@@ -43,6 +44,7 @@ import io.github.dsheirer.sample.Listener;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.source.tuner.channel.TunerChannelSource;
 import java.text.DecimalFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -326,7 +328,7 @@ public class ChannelMetadataView extends VBox implements ChannelMetadataModel.Li
         columns.add(NowPlayingCells.column("decoder", "Decoder", null, Pos.CENTER,
             row -> toText(row.getChannelMetadata().getDecoderTypeConfigurationIdentifier()), Row::revisionProperty));
 
-        columns.add(NowPlayingCells.column("from", "From", null, Pos.CENTER,
+        columns.add(NowPlayingCells.column("from", "Radio ID", null, Pos.CENTER,
             row -> {
                 String text = mTalkgroupFormatSettings.format(row.getChannelMetadata().getFromIdentifier());
                 return text == null || text.isEmpty() ? EMPTY_IDENTIFIER : text;
@@ -345,11 +347,35 @@ public class ChannelMetadataView extends VBox implements ChannelMetadataModel.Li
         fromAlias.setCellFactory(NowPlayingCells.alias(mIconModel));
         columns.add(fromAlias);
 
-        columns.add(NowPlayingCells.column("to", "To", null, Pos.CENTER,
+        columns.add(NowPlayingCells.column("to", "Talkgroup ID", null, Pos.CENTER,
             row -> {
                 String text = mTalkgroupFormatSettings.format(row.getChannelMetadata().getToIdentifier());
                 return text == null || text.isEmpty() ? EMPTY_IDENTIFIER : text;
             }, Row::revisionProperty));
+
+        columns.add(NowPlayingCells.column("group.call", "Group Call", null, Pos.CENTER,
+            row -> row.getChannelMetadata().hasToIdentifier() &&
+                !row.getChannelMetadata().isEncrypted() ? "GROUP" : null,
+            Row::revisionProperty));
+
+        columns.add(NowPlayingCells.column("patch", "Patch", null, Pos.CENTER,
+            row -> row.getChannelMetadata().getToIdentifier() != null &&
+                row.getChannelMetadata().getToIdentifier().getForm() == Form.PATCH_GROUP ?
+                "PATCH " + row.getChannelMetadata().getToIdentifier().toString() : null,
+            Row::revisionProperty));
+
+        columns.add(NowPlayingCells.column("encryption", "Encryption", null, Pos.CENTER,
+            row -> getEncryptionLabel(row.getChannelMetadata()), Row::revisionProperty));
+
+        SimpleDateFormat seenFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        columns.add(NowPlayingCells.column("first.seen", "First Seen", null, Pos.CENTER,
+            row -> row.getChannelMetadata().getFirstSeen() > 0 ?
+                seenFormat.format(row.getChannelMetadata().getFirstSeen()) : null,
+            Row::revisionProperty));
+        columns.add(NowPlayingCells.column("last.seen", "Last Seen", null, Pos.CENTER,
+            row -> row.getChannelMetadata().getLastSeen() > 0 ?
+                seenFormat.format(row.getChannelMetadata().getLastSeen()) : null,
+            Row::revisionProperty));
 
         TableColumn<Row,AliasDisplay> toAlias = NowPlayingCells.column("to.alias", "Alias", "To Alias",
             Pos.CENTER_LEFT, row -> AliasDisplay.of(row.getChannelMetadata().getToIdentifierAliases()),
@@ -490,6 +516,29 @@ public class ChannelMetadataView extends VBox implements ChannelMetadataModel.Li
     private static String toText(Identifier identifier)
     {
         return identifier != null ? identifier.toString() : null;
+    }
+
+    private static String getEncryptionLabel(ChannelMetadata channelMetadata)
+    {
+        io.github.dsheirer.identifier.encryption.EncryptionKeyIdentifier identifier =
+            channelMetadata.getEncryptionKeyIdentifier();
+
+        if(identifier != null && identifier.isEncrypted())
+        {
+            String value = identifier.getValue() != null ? identifier.getValue().toString() : null;
+
+            if(value == null || value.isBlank() || value.toUpperCase().contains("UNKNOWN") ||
+                value.toUpperCase().contains("ALGORITHM ID"))
+            {
+                return "[LOCK] Encrypted/Unknown";
+            }
+
+            return "[LOCK] " + value;
+        }
+
+        ChannelStateIdentifier state = channelMetadata.getChannelStateIdentifier();
+        return state != null && state.getValue() == State.ENCRYPTED ?
+            "[LOCK] Encrypted/Unknown" : null;
     }
 
     /**

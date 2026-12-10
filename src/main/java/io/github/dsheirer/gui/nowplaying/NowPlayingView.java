@@ -27,6 +27,11 @@ import javafx.geometry.Orientation;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 
 /**
  * Now Playing view: the table of currently processing channels above the details, events, messages and channel tabs
@@ -66,9 +71,15 @@ public class NowPlayingView extends SplitPane
         mChannelSpectrumView = new ChannelSpectrumView(playlistManager);
 
         Tab detailsTab = new Tab("Details", mChannelDetailView);
-        Tab channelTab = new Tab("Channel", mChannelSpectrumView);
+        Tab channelTab = new Tab("Channels", mChannelSpectrumView);
+        Label filterLabel = new Label("Filter event history and decode events");
+        Button filterButton = new Button("Event Filter Editor...");
+        filterButton.setOnAction(event -> mDecodeEventView.showFilterEditor());
+        VBox filterView = new VBox(10, filterLabel, filterButton);
+        filterView.setPadding(new Insets(10));
+        Tab filterTab = new Tab("Filter", filterView);
         mTabPane.getTabs().addAll(detailsTab, new Tab("Events", mDecodeEventView),
-            new Tab("Messages", mMessageActivityView), channelTab);
+            new Tab("Messages", mMessageActivityView), channelTab, filterTab);
         mTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         //Turn the channel spectrum processing on only while the channel tab is selected
@@ -78,9 +89,14 @@ public class NowPlayingView extends SplitPane
             //Show current details each time the user opens the details tab
             if(newTab == detailsTab)
             {
-                mChannelDetailView.refresh();
+                mChannelDetailView.setAutoRefreshEnabled(true);
+            }
+            else
+            {
+                mChannelDetailView.setAutoRefreshEnabled(false);
             }
         });
+        mChannelDetailView.setAutoRefreshEnabled(mTabPane.getSelectionModel().getSelectedItem() == detailsTab);
 
         mChannelMetadataView.addProcessingChainSelectionListener(mChannelDetailView);
         mChannelMetadataView.addProcessingChainSelectionListener(mDecodeEventView);

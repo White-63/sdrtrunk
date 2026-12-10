@@ -27,8 +27,15 @@ import io.github.dsheirer.identifier.IdentifierClass;
 import io.github.dsheirer.identifier.Role;
 import io.github.dsheirer.identifier.configuration.AliasListConfigurationIdentifier;
 import io.github.dsheirer.identifier.configuration.FrequencyConfigurationIdentifier;
+import io.github.dsheirer.identifier.encryption.EncryptionKeyIdentifier;
+import io.github.dsheirer.identifier.location.LocationIdentifier;
+import io.github.dsheirer.identifier.location.Point;
+import io.github.dsheirer.identifier.status.UnitStatusIdentifier;
+import io.github.dsheirer.identifier.status.UserStatusIdentifier;
 import io.github.dsheirer.module.decode.event.IDecodeEvent;
 import io.github.dsheirer.module.decode.event.IDecodeEventListener;
+import io.github.dsheirer.module.decode.event.DecodeEventType;
+import io.github.dsheirer.protocol.Protocol;
 import io.github.dsheirer.settings.TimestampFormat;
 import io.github.dsheirer.sample.Listener;
 import java.nio.file.Path;
@@ -88,7 +95,8 @@ public class DecodeEventLogger extends EventLogger implements IDecodeEventListen
 
     public static String getCSVHeader()
     {
-        return "TIMESTAMP,DURATION_MS,PROTOCOL,EVENT,FROM,TO,CHANNEL_NUMBER,FREQUENCY,TIMESLOT,DETAILS,EVENT_ID";
+        return "TIMESTAMP,DURATION_MS,PROTOCOL,EVENT,RADIO_ID,TALKGROUP_ID,GROUP_CALL,ENCRYPTION," +
+            "PATCH_GROUP,UNIT_STATUS,USER_STATUS,LATITUDE,LONGITUDE,CHANNEL_NUMBER,FREQUENCY,TIMESLOT,DETAILS,EVENT_ID";
     }
 
     private String toCSV(IDecodeEvent event)
@@ -111,28 +119,68 @@ public class DecodeEventLogger extends EventLogger implements IDecodeEventListen
         }
 
         Identifier toIdentifier = event.getIdentifierCollection().getToIdentifier();
+        cells.add(toIdentifier != null ? toIdentifier : "");
 
-        if(toIdentifier != null)
+        boolean groupCall = isGroupCall(event, toIdentifier);
+        cells.add(groupCall ? "GROUP" : "");
+
+        String encryption = "";
+        for(Identifier identifier: event.getIdentifierCollection().getIdentifiers())
         {
-            Identifier identifier = event.getIdentifierCollection()
-                .getIdentifier(IdentifierClass.CONFIGURATION,Form.ALIAS_LIST,Role.ANY);
-            mAliasList = mAliasModel.getAliasList((AliasListConfigurationIdentifier)identifier);
-
-            if(mAliasList != null)
+            if(identifier instanceof EncryptionKeyIdentifier key && key.isEncrypted())
             {
-                String mystring = (!mAliasList.getAliases(toIdentifier).isEmpty()) ?
-                    mAliasList.getAliases(toIdentifier).toString() : "";
-                cells.add(mystring + " (" + toIdentifier + ")");
-            }
-            else
-            {
-                cells.add("");
+                String value = key.getValue() != null ? key.getValue().toString() : null;
+                encryption = value == null || value.isBlank() || value.toUpperCase().contains("UNKNOWN") ||
+                    value.toUpperCase().contains("ALGORITHM ID") ?
+                    "[LOCK] Encrypted/Unknown" : "[LOCK] " + value;
+                break;
             }
         }
-        else
+
+        if(encryption.isEmpty() && event.getEventType() != null &&
+            event.getEventType().name().contains("ENCRYPTED"))
         {
-            cells.add("");
+            encryption = "[LOCK] Encrypted/Unknown";
         }
+
+        cells.add(encryption);
+
+        Identifier patch = event.getIdentifierCollection().getIdentifier(
+            IdentifierClass.USER, Form.PATCH_GROUP, Role.TO);
+        cells.add(patch != null ? "PATCH " + patch.toString() : "");
+
+        String unitStatus = "";
+        String userStatus = "";
+
+        for(Identifier identifier: event.getIdentifierCollection().getIdentifiers())
+        {
+            if(identifier instanceof UnitStatusIdentifier)
+            {
+                unitStatus = identifier.toString();
+            }
+            else if(identifier instanceof UserStatusIdentifier)
+            {
+                userStatus = identifier.toString();
+            }
+        }
+
+        cells.add(unitStatus);
+        cells.add(userStatus);
+
+        String latitude = "";
+        String longitude = "";
+        for(Identifier identifier: event.getIdentifierCollection().getIdentifiers(Form.LOCATION))
+        {
+            if(identifier instanceof LocationIdentifier location &&
+                location.getValue() instanceof Point point)
+            {
+                latitude = Double.toString(point.getLatitude());
+                longitude = Double.toString(point.getLongitude());
+                break;
+            }
+        }
+        cells.add(latitude);
+        cells.add(longitude);
 
         IChannelDescriptor descriptor = event.getChannelDescriptor();
         cells.add(descriptor != null ? descriptor : "");
@@ -173,5 +221,40 @@ public class DecodeEventLogger extends EventLogger implements IDecodeEventListen
         cells.add(event.hashCode());
 
         return mCsvFormat.format(cells.toArray());
+    }
+
+    private static boolean isGroupCall(IDecodeEvent event, Identifier toIdentifier)
+    {
+        if(event == null || toIdentifier == null)
+        {
+            return false;
+        }
+
+        DecodeEventType eventType = event.getEventType();
+
+        if(eventType == DecodeEventType.CALL_UNIT_TO_UNIT ||
+            eventType == DecodeEventType.CALL_UNIT_TO_UNIT_ENCRYPTED ||
+            eventType == DecodeEventType.CALL_INTERCONNECT ||
+            eventType == DecodeEventType.CALL_INTERCONNECT_ENCRYPTED)
+        {
+            return false;
+        }
+
+        if(eventType != null)
+        {
+            if(eventType.name().contains("GROUP"))
+            {
+                return true;
+            }
+
+            if(eventType.isVoiceCallEvent() &&
+                (Protocol.TALKGROUP_PROTOCOLS.contains(event.getProtocol()) ||
+                 event.getProtocol() == Protocol.APCO25_PHASE2))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

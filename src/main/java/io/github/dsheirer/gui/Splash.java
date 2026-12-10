@@ -46,6 +46,8 @@ public final class Splash
     private static final double VERSION_Y = 232.0;
     private static final double VERSION_FONT_SIZE = 13.0;
     private static final Color VERSION_COLOR = new Color(0x2E, 0xE6, 0xA6);
+    private static final double EDITION_X = 214.0;
+    private static final double EDITION_Y = 250.0;
 
     private Splash()
     {
@@ -57,7 +59,7 @@ public final class Splash
      */
     public static void showVersion(String version)
     {
-        if(version == null || version.isBlank() || GraphicsEnvironment.isHeadless())
+        if(GraphicsEnvironment.isHeadless())
         {
             return;
         }
@@ -80,7 +82,11 @@ public final class Splash
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setColor(VERSION_COLOR);
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, (int)Math.round(VERSION_FONT_SIZE * scale)));
-            g.drawString(version, (float)(VERSION_X * scale), (float)(VERSION_Y * scale));
+            if(version != null && !version.isBlank())
+            {
+                g.drawString(version, (float)(VERSION_X * scale), (float)(VERSION_Y * scale));
+            }
+            g.drawString("Tyler White Edition", (float)(EDITION_X * scale), (float)(EDITION_Y * scale));
             g.dispose();
             splash.update();
         }

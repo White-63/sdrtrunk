@@ -23,6 +23,7 @@ import io.github.dsheirer.bits.CorrectedBinaryMessage;
 import io.github.dsheirer.channel.IBandChannelDescriptor;
 import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.dsp.symbol.Dibit;
+import io.github.dsheirer.module.decode.event.DecodeEventType;
 import io.github.dsheirer.module.decode.event.IDecodeEvent;
 import io.github.dsheirer.module.decode.p25.P25TrafficChannelManager;
 import io.github.dsheirer.module.decode.p25.phase1.message.IFrequencyBand;
@@ -186,7 +187,10 @@ public class P25P1ProtectedTSBKTest
     {
         TSBKMessage tsbk = decode(Direction.INBOUND, emergencyAlarm(false));
         assertInstanceOf(EmergencyAlarmRequest.class, tsbk, tsbk.toString());
-        assertFalse(decodeEvents(tsbk).isEmpty(), "Clear emergency alarm request produced no decode event");
+        List<IDecodeEvent> events = decodeEvents(tsbk);
+        assertFalse(events.isEmpty(), "Clear emergency alarm request produced no decode event");
+        assertEquals(DecodeEventType.EMERGENCY, events.getFirst().getEventType());
+        assertEquals("EMERGENCY ALARM", events.getFirst().getDetails());
     }
 
     @Test

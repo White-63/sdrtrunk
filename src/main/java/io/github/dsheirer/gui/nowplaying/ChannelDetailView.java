@@ -18,11 +18,17 @@
  */
 package io.github.dsheirer.gui.nowplaying;
 
+import io.github.dsheirer.channel.metadata.ChannelMetadata;
 import io.github.dsheirer.channel.state.DecoderState;
 import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
+import io.github.dsheirer.identifier.Identifier;
+import io.github.dsheirer.identifier.encryption.EncryptionKeyIdentifier;
 import io.github.dsheirer.module.ProcessingChain;
 import io.github.dsheirer.sample.Listener;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -32,6 +38,11 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * Activity summary details for the selected channel.
@@ -45,6 +56,12 @@ public class ChannelDetailView extends VBox implements Listener<ProcessingChain>
     private final Label mNameLabel = new Label();
     private final TextArea mDetailTextArea = new TextArea(EMPTY_DETAILS);
     private ProcessingChain mProcessingChain;
+    private final Timeline mRefreshTimeline = new Timeline(new KeyFrame(Duration.seconds(1), event -> {
+        if(mProcessingChain != null)
+        {
+            refresh();
+        }
+    }));
 
     /**
      * Constructs an instance.  Construct on the JavaFX application thread.
@@ -66,8 +83,25 @@ public class ChannelDetailView extends VBox implements Listener<ProcessingChain>
         mDetailTextArea.setEditable(false);
         //Activity summaries are column-aligned plain text and require a fixed-width font
         mDetailTextArea.setStyle("-fx-font-family: monospace;");
+        mRefreshTimeline.setCycleCount(Animation.INDEFINITE);
         VBox.setVgrow(mDetailTextArea, Priority.ALWAYS);
         getChildren().addAll(labels, mDetailTextArea);
+    }
+
+    /**
+     * Enables or disables periodic refresh while the Details tab is selected.
+     */
+    public void setAutoRefreshEnabled(boolean enabled)
+    {
+        if(enabled)
+        {
+            refresh();
+            mRefreshTimeline.playFromStart();
+        }
+        else
+        {
+            mRefreshTimeline.stop();
+        }
     }
 
     /**
@@ -103,6 +137,7 @@ public class ChannelDetailView extends VBox implements Listener<ProcessingChain>
         if(processingChain != null)
         {
             StringBuilder sb = new StringBuilder();
+            appendCurrentCallSummary(sb, processingChain);
 
             for(DecoderState decoderState: processingChain.getDecoderStates())
             {
@@ -110,13 +145,86 @@ public class ChannelDetailView extends VBox implements Listener<ProcessingChain>
             }
 
             //Keep the scroll position, so that a refresh doesn't move the user back to the top
-            double scrollTop = mDetailTextArea.getScrollTop();
-            mDetailTextArea.setText(sb.toString());
-            mDetailTextArea.setScrollTop(scrollTop);
+            String details = sb.toString();
+
+            if(!details.equals(mDetailTextArea.getText()))
+            {
+                double scrollTop = mDetailTextArea.getScrollTop();
+                mDetailTextArea.setText(details);
+                mDetailTextArea.setScrollTop(scrollTop);
+            }
         }
         else
         {
             mDetailTextArea.setText(EMPTY_DETAILS);
+        }
+    }
+
+    private void appendCurrentCallSummary(StringBuilder summary, ProcessingChain processingChain)
+    {
+        if(processingChain.getChannelState() == null)
+        {
+            return;
+        }
+
+        SimpleDateFormat timestampFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        Set<String> rows = new LinkedHashSet<>();
+
+        for(ChannelMetadata metadata: processingChain.getChannelState().getChannelMetadata())
+        {
+            Identifier from = metadata.getFromIdentifier();
+            Identifier to = metadata.getToIdentifier();
+
+            if(from == null && to == null)
+            {
+                continue;
+            }
+
+            String radio = from != null ? from.toString() : "Unknown";
+            String talkgroup = to != null ? to.toString() : "Unknown";
+            EncryptionKeyIdentifier encryption = metadata.getEncryptionKeyIdentifier();
+            boolean encrypted = encryption != null && encryption.isEncrypted();
+            String encryptionValue;
+
+            if(encrypted)
+            {
+                String value = encryption.getValue() != null ? encryption.getValue().toString() : null;
+                encryptionValue = value == null || value.isBlank() ||
+                    value.toUpperCase().contains("UNKNOWN") ||
+                    value.toUpperCase().contains("ALGORITHM ID") ?
+                    "ENCRYPTED / Unknown" : "ENCRYPTED / " + value;
+            }
+            else
+            {
+                encryptionValue = "Not encrypted";
+            }
+
+            rows.add("Radio ID: " + radio);
+            rows.add("Talkgroup ID: " + talkgroup);
+            rows.add("Call Type: " + (to != null && !encrypted ? "GROUP" : "Call"));
+            rows.add("Encryption: " + encryptionValue);
+
+            if(metadata.getFirstSeen() > 0)
+            {
+                rows.add("First Seen: " + timestampFormat.format(new Date(metadata.getFirstSeen())));
+            }
+
+            if(metadata.getLastSeen() > 0)
+            {
+                rows.add("Last Seen: " + timestampFormat.format(new Date(metadata.getLastSeen())));
+            }
+        }
+
+        if(!rows.isEmpty())
+        {
+            summary.append("Current Call\n");
+
+            for(String row: rows)
+            {
+                summary.append("  ").append(row).append("\n");
+            }
+
+            summary.append("\n");
         }
     }
 }

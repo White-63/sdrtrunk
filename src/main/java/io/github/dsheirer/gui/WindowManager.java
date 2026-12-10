@@ -32,6 +32,8 @@ import io.github.dsheirer.gui.settings.ViewSettingsEditorRequest;
 import io.github.dsheirer.gui.settings.calibration.CalibrationDialog;
 import io.github.dsheirer.gui.theme.ThemeManager;
 import io.github.dsheirer.gui.viewer.MessageRecordingViewer;
+import io.github.dsheirer.gui.viewer.AudioRecordingBrowser;
+import io.github.dsheirer.gui.viewer.ViewAudioRecordingBrowserRequest;
 import io.github.dsheirer.gui.viewer.ViewRecordingViewerRequest;
 import io.github.dsheirer.jmbe.JmbeEditor;
 import io.github.dsheirer.jmbe.JmbeEditorRequest;
@@ -65,6 +67,7 @@ public class WindowManager
     private Settings mSettings;
     private SettingsEditor mSettingsEditor;
     private MessageRecordingViewer mMessageRecordingViewer;
+    private AudioRecordingBrowser mAudioRecordingBrowser;
 
     private Stage mChannelMapStage;
     private Stage mIconManagerStage;
@@ -72,6 +75,7 @@ public class WindowManager
     private Stage mPlaylistStage;
     private Stage mSettingsStage;
     private Stage mRecordingViewerStage;
+    private Stage mAudioRecordingBrowserStage;
 
     /**
      * Constructs an instance and registers it to receive window requests on the event bus.
@@ -167,6 +171,36 @@ public class WindowManager
         }
 
         return mMessageRecordingViewer;
+    }
+
+    /**
+     * Stage for browsing and playing completed audio call recordings.
+     */
+    public Stage getAudioRecordingBrowserStage()
+    {
+        if(mAudioRecordingBrowserStage == null)
+        {
+            startToolkit();
+            Scene scene = new Scene(getAudioRecordingBrowser(), 900, 600);
+            ThemeManager.getInstance().register(scene);
+            mAudioRecordingBrowserStage = new Stage();
+            mAudioRecordingBrowserStage.setTitle("sdrtrunk - Tyler White - Recorded Calls");
+            mAudioRecordingBrowserStage.setScene(scene);
+            mAudioRecordingBrowserStage.setOnCloseRequest(event -> getAudioRecordingBrowser().stop());
+            mSettings.getJavaFxSettings().monitor(mAudioRecordingBrowserStage, Setting.Window.AUDIO_RECORDING_BROWSER);
+        }
+
+        return mAudioRecordingBrowserStage;
+    }
+
+    public AudioRecordingBrowser getAudioRecordingBrowser()
+    {
+        if(mAudioRecordingBrowser == null)
+        {
+            mAudioRecordingBrowser = new AudioRecordingBrowser(mSettings);
+        }
+
+        return mAudioRecordingBrowser;
     }
 
     public Stage getIconManagerStage()
@@ -400,6 +434,15 @@ public class WindowManager
     public void process(final ViewRecordingViewerRequest request)
     {
         execute(() -> restoreStage(getRecordingViewerStage()));
+    }
+
+    @Subscribe
+    public void process(final ViewAudioRecordingBrowserRequest request)
+    {
+        execute(() -> {
+            restoreStage(getAudioRecordingBrowserStage());
+            getAudioRecordingBrowser().refresh();
+        });
     }
 
     /**

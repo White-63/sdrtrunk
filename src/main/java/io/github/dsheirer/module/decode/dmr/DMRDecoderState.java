@@ -1511,6 +1511,7 @@ public class DMRDecoderState extends TimeslotDecoderState
         if(addAliases)
         {
             mTrafficChannelManager.getTalkerAliasManager().addAliasSummary(summary);
+            mTrafficChannelManager.addActiveTrafficSummary(summary);
         }
 
         return summary.toString();

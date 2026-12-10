@@ -69,6 +69,7 @@ public class AudioCodecSettingsPage extends SettingsPage
     private Button mResetButton;
     private Button mCreateButton;
     private ToggleSwitch mAlertUserWhenMissingSwitch;
+    private Label mJmbeStatusLabel;
 
     public AudioCodecSettingsPage(Settings settings)
     {
@@ -81,8 +82,11 @@ public class AudioCodecSettingsPage extends SettingsPage
         SettingsSection library = addSection("JMBE Audio Library");
         library.addHelp("Create Library downloads the JMBE creator from GitHub and uses it to build the library on " +
             "this computer.");
+        library.addRow("Status", getJmbeStatusLabel());
         library.addRow("Current version", getJmbeVersionLabel());
-        library.addRow("File", getPathToJmbeLibraryLabel());
+        library.addRow("JAR file", getPathToJmbeLibraryLabel());
+        library.addHelp("Select or Create a JMBE 3.0.0+ JAR for P25, DMR, and NXDN digital voice. " +
+            "The proprietary codec binary is not bundled with sdrtrunk.");
         HBox buttons = new HBox(10, getCreateButton(), getSelectButton(), getResetButton());
         library.addContent(buttons);
 
@@ -239,6 +243,29 @@ public class AudioCodecSettingsPage extends SettingsPage
         return mJmbeVersionLabel;
     }
 
+    private Label getJmbeStatusLabel()
+    {
+        if(mJmbeStatusLabel == null)
+        {
+            mJmbeStatusLabel = new Label();
+            updateJmbeStatus();
+        }
+
+        return mJmbeStatusLabel;
+    }
+
+    private void updateJmbeStatus()
+    {
+        if(mJmbeStatusLabel != null)
+        {
+            Path path = mSettings.getJmbeLibrarySettings().getPathJmbeLibrary();
+            mJmbeStatusLabel.setText(path != null ? "INSTALLED" : "MISSING");
+            mJmbeStatusLabel.setStyle(path != null ?
+                "-fx-text-fill: #167A3A; -fx-font-weight: bold;" :
+                "-fx-text-fill: #B00020; -fx-font-weight: bold;");
+        }
+    }
+
     private Button getSelectButton()
     {
         if(mSelectButton == null)
@@ -309,6 +336,7 @@ public class AudioCodecSettingsPage extends SettingsPage
                 .getPathJmbeLibrary() != null ? CHECK_FOR_UPDATE : CREATE_LIBRARY);
             getAlertUserWhenMissingSwitch().setSelected(mSettings.getJmbeLibrarySettings()
                 .getAlertIfMissingLibraryRequired());
+            updateJmbeStatus();
         }
     }
 }

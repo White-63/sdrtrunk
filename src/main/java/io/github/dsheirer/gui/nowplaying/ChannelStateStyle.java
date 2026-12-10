@@ -34,13 +34,13 @@ public final class ChannelStateStyle
     static
     {
         //Colors match the Swing version of the Now Playing table (java.awt.Color constants)
-        STYLES.put(State.ACTIVE, style("#00FFFF", "#0000FF"));
-        STYLES.put(State.CALL, style("#0000FF", "#FFFF00"));
-        STYLES.put(State.CONTROL, style("#FFC800", "#0000FF"));
+        STYLES.put(State.ACTIVE, style("#4A90D9", "#000000"));
+        STYLES.put(State.CALL, style("#000080", "#FFFF00"));
+        STYLES.put(State.CONTROL, style("#FFD700", "#000000"));
         STYLES.put(State.DATA, style("#00FF00", "#0000FF"));
         STYLES.put(State.ENCRYPTED, style("#FF00FF", "#FFFFFF"));
         STYLES.put(State.FADE, style("#C0C0C0", "#404040"));
-        STYLES.put(State.IDLE, style("#FFFFFF", "#404040"));
+        STYLES.put(State.IDLE, style("#FFFFFF", "#000000"));
         STYLES.put(State.RESET, style("#FFAFAF", "#FFFF00"));
         STYLES.put(State.TEARDOWN, style("#404040", "#FFFFFF"));
     }

@@ -1554,7 +1554,7 @@ public class P25P1DecoderState extends DecoderState implements IChannelEventList
                     }
                     break;
                 case ISP_EMERGENCY_ALARM_REQUEST:
-                    broadcastEvent(tsbk.getIdentifiers(), tsbk.getTimestamp(), DecodeEventType.REQUEST,
+                    broadcastEvent(tsbk.getIdentifiers(), tsbk.getTimestamp(), DecodeEventType.EMERGENCY,
                             "EMERGENCY ALARM");
                     break;
                 case ISP_GROUP_AFFILIATION_REQUEST:
@@ -1575,14 +1575,14 @@ public class P25P1DecoderState extends DecoderState implements IChannelEventList
                 case ISP_UNIT_REGISTRATION_REQUEST:
                     if(tsbk instanceof UnitRegistrationRequest urr)
                     {
-                        broadcastEvent(tsbk, DecodeEventType.REGISTER, (urr.isEmergency() ? "EMERGENCY " : "") +
+                        broadcastEvent(tsbk, urr.isEmergency() ? DecodeEventType.EMERGENCY : DecodeEventType.REGISTER,
                             "UNIT REGISTRATION REQUEST - CAPABILITY:" + urr.getCapability());
                     }
                     break;
                 case ISP_LOCATION_REGISTRATION_REQUEST:
                     if(tsbk instanceof LocationRegistrationRequest lrr)
                     {
-                        broadcastEvent(tsbk, DecodeEventType.REGISTER, (lrr.isEmergency() ? "EMERGENCY " : "") +
+                        broadcastEvent(tsbk, lrr.isEmergency() ? DecodeEventType.EMERGENCY : DecodeEventType.REGISTER,
                             "LOCATION REGISTRATION REQUEST - CAPABILITY:" + lrr.getCapability());
                     }
                     break;
@@ -2228,6 +2228,7 @@ public class P25P1DecoderState extends DecoderState implements IChannelEventList
         ActivitySummary summary = new ActivitySummary("P25 Phase 1 " + mModulation.getLabel());
         mNetworkConfigurationMonitor.addActivitySummary(summary);
         mPatchGroupManager.addPatchGroupSummary(summary);
+        mTrafficChannelManager.addActiveTrafficSummary(summary);
         mTrafficChannelManager.getTalkerAliasManager().addAliasSummary(summary);
         return summary.toString();
     }

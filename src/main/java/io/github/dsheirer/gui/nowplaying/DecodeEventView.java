@@ -30,10 +30,15 @@ import io.github.dsheirer.gui.table.TableColumnMonitor;
 import io.github.dsheirer.icon.IconModel;
 import io.github.dsheirer.identifier.Form;
 import io.github.dsheirer.identifier.Identifier;
+import io.github.dsheirer.identifier.IdentifierClass;
 import io.github.dsheirer.identifier.IdentifierCollection;
 import io.github.dsheirer.identifier.Role;
+import io.github.dsheirer.identifier.encryption.EncryptionKeyIdentifier;
+import io.github.dsheirer.identifier.status.UnitStatusIdentifier;
+import io.github.dsheirer.identifier.status.UserStatusIdentifier;
 import io.github.dsheirer.module.ProcessingChain;
 import io.github.dsheirer.module.decode.event.DecodeEventHistory;
+import io.github.dsheirer.module.decode.event.DecodeEventType;
 import io.github.dsheirer.module.decode.event.IDecodeEvent;
 import io.github.dsheirer.module.decode.event.filter.DecodeEventFilterSet;
 import io.github.dsheirer.settings.SettingsType;
@@ -46,6 +51,7 @@ import java.util.Date;
 import java.util.List;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 
 /**
@@ -90,6 +96,14 @@ public class DecodeEventView extends HistoryTableView<IDecodeEvent,IDecodeEvent>
     {
         MyEventBus.getGlobalEventBus().unregister(this);
         receive(null);
+    }
+
+    /**
+     * Opens the event filter editor.
+     */
+    public void showFilterEditor()
+    {
+        getHistoryControls().showFilterEditor();
     }
 
     /**
@@ -181,9 +195,30 @@ public class DecodeEventView extends HistoryTableView<IDecodeEvent,IDecodeEvent>
         duration.setCellFactory(NowPlayingCells.formatted(value -> value > 0 ? durationFormat.format(value / 1e3d) : null));
         columns.add(duration);
 
-        columns.add(NowPlayingCells.column("event", "Event", null, Pos.CENTER_LEFT,
+        TableColumn<Row<IDecodeEvent>,String> event = NowPlayingCells.column("event", "Event", null, Pos.CENTER_LEFT,
             row -> row.getItem().getEventType() != null ? row.getItem().getEventType().getLabel() : null,
-            Row::revisionProperty));
+            Row::revisionProperty);
+        event.setCellFactory(column -> new TableCell<>()
+        {
+            @Override
+            protected void updateItem(String item, boolean empty)
+            {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                setStyle(!empty && DecodeEventType.EMERGENCY.getLabel().equals(item) ?
+                    "-fx-text-fill: #B00020; -fx-font-weight: bold;" : "");
+            }
+        });
+        columns.add(event);
+
+        columns.add(NowPlayingCells.column("encryption", "Encryption", null, Pos.CENTER,
+            row -> getEncryption(row.getItem()), Row::revisionProperty));
+
+        columns.add(NowPlayingCells.column("patch", "Patch", null, Pos.CENTER,
+            row -> getPatch(row.getItem()), Row::revisionProperty));
+
+        columns.add(NowPlayingCells.column("status", "Unit Status", null, Pos.CENTER,
+            row -> getStatus(row.getItem()), Row::revisionProperty));
 
         columns.add(NowPlayingCells.column("from", "From", null, Pos.CENTER,
             row -> formatIdentifiers(row.getItem().getIdentifierCollection(), Role.FROM, settings),
@@ -238,6 +273,70 @@ public class DecodeEventView extends HistoryTableView<IDecodeEvent,IDecodeEvent>
         }
 
         return columns;
+    }
+
+    private static String getPatch(IDecodeEvent event)
+    {
+        if(event == null || event.getIdentifierCollection() == null)
+        {
+            return null;
+        }
+
+        Identifier patch = event.getIdentifierCollection().getIdentifier(
+            IdentifierClass.USER, Form.PATCH_GROUP, Role.TO);
+        return patch != null ? "PATCH " + patch.toString() : null;
+    }
+
+    private static String getStatus(IDecodeEvent event)
+    {
+        if(event == null || event.getIdentifierCollection() == null)
+        {
+            return null;
+        }
+
+        List<String> statuses = new ArrayList<>();
+
+        for(Identifier identifier: event.getIdentifierCollection().getIdentifiers())
+        {
+            if(identifier instanceof UnitStatusIdentifier)
+            {
+                statuses.add("UNIT " + identifier);
+            }
+            else if(identifier instanceof UserStatusIdentifier)
+            {
+                statuses.add("USER " + identifier);
+            }
+        }
+
+        return statuses.isEmpty() ? null : String.join(", ", statuses);
+    }
+
+    private static String getEncryption(IDecodeEvent event)
+    {
+        if(event == null || event.getIdentifierCollection() == null)
+        {
+            return null;
+        }
+
+        for(Identifier identifier: event.getIdentifierCollection().getIdentifiers())
+        {
+            if(identifier instanceof EncryptionKeyIdentifier encryption &&
+                encryption.isEncrypted())
+            {
+                String value = encryption.getValue() != null ? encryption.getValue().toString() : null;
+
+                if(value == null || value.isBlank() || value.toUpperCase().contains("UNKNOWN") ||
+                    value.toUpperCase().contains("ALGORITHM ID"))
+                {
+                    return "[LOCK] Encrypted/Unknown";
+                }
+
+                return "[LOCK] " + value;
+            }
+        }
+
+        String eventType = event.getEventType() != null ? event.getEventType().name() : "";
+        return eventType.contains("ENCRYPTED") ? "[LOCK] Encrypted/Unknown" : null;
     }
 
     /**

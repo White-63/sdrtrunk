@@ -59,6 +59,21 @@ class MotorolaTypeIITrafficChannelManagerTest
     private static final int CHANNEL_NUMBER = 228;
     private static final String PREFERRED_TUNER = "Tuner A";
 
+    @Test
+    void otherBandTrunkingUsesCustomBellFleetNetPlan()
+    {
+        DecodeConfigMotorolaTypeII config = new DecodeConfigMotorolaTypeII();
+        config.setBandplanType(io.github.dsheirer.module.decode.moto.type.BandplanType.OBT);
+        config.setObtBaseFrequency(141.015);
+        config.setObtSpacing(15.0);
+        config.setObtOffset(380);
+
+        Bandplan bandplan = new Bandplan(config);
+
+        assertEquals(141_015_000, bandplan.getDownlinkFrequency(380));
+        assertEquals(141_030_000, bandplan.getDownlinkFrequency(381));
+    }
+
     /**
      * Captures traffic channel start requests and decode events.
      */

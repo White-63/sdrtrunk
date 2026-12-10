@@ -187,6 +187,10 @@ public class NXDNDecoderState extends DecoderState
         }
 
         mNetworkConfigurationMonitor.addActivitySummary(summary);
+        if(hasTrafficChannelManager())
+        {
+            mTrafficChannelManager.addActiveTrafficSummary(summary);
+        }
         mTrafficChannelManager.getTalkerAliasManager().addAliasSummary(summary);
         return summary.toString();
     }

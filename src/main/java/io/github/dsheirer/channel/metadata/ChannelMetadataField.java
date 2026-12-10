@@ -32,5 +32,6 @@ public enum ChannelMetadataField
     DECODER_TYPE,
     SIGNAL_LEVEL,
     USER_FROM,
-    USER_TO;
+    USER_TO,
+    USER_ENCRYPTION;
 }

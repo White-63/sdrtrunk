@@ -163,7 +163,7 @@ public class MotorolaTypeIIConfigurationEditor extends ChannelConfigurationEdito
 
             row++;
 
-            mObtBaseFrequencyLabel = new Label("Base Freq (MHz)");
+            mObtBaseFrequencyLabel = new Label("Base Frequency (MHz)");
             GridPane.setHalignment(mObtBaseFrequencyLabel, HPos.RIGHT);
             GridPane.setConstraints(mObtBaseFrequencyLabel, 0, row);
             gridPane.getChildren().add(mObtBaseFrequencyLabel);
@@ -181,7 +181,7 @@ public class MotorolaTypeIIConfigurationEditor extends ChannelConfigurationEdito
 
             row++;
 
-            mObtOffsetLabel = new Label("Lowest Channel");
+            mObtOffsetLabel = new Label("Lowest Channel / Offset");
             GridPane.setHalignment(mObtOffsetLabel, HPos.RIGHT);
             GridPane.setConstraints(mObtOffsetLabel, 0, row);
             gridPane.getChildren().add(mObtOffsetLabel);
@@ -189,8 +189,8 @@ public class MotorolaTypeIIConfigurationEditor extends ChannelConfigurationEdito
             GridPane.setConstraints(getObtOffsetField(), 1, row);
             gridPane.getChildren().add(getObtOffsetField());
 
-            mObtHelpLabel = new Label("Other band trunking: the base frequency is the frequency of the lowest channel. " +
-                "Calls are not followed on these systems yet.");
+            mObtHelpLabel = new Label("Other Band Trunking: base = lowest channel frequency, spacing = kHz per channel, " +
+                "offset = lowest channel number. Example: Bell FleetNet VHF 141.01500 MHz, 15 kHz, offset 380.");
             GridPane.setConstraints(mObtHelpLabel, 0, row + 1, 4, 1);
             gridPane.getChildren().add(mObtHelpLabel);
 

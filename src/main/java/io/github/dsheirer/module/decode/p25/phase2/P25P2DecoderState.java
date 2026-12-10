@@ -1910,6 +1910,7 @@ public class P25P2DecoderState extends TimeslotDecoderState implements Identifie
         ActivitySummary summary = new ActivitySummary("P25 Phase 2");
         mNetworkConfigurationMonitor.addActivitySummary(summary);
         mPatchGroupManager.addPatchGroupSummary(summary);
+        mTrafficChannelManager.addActiveTrafficSummary(summary);
         mTrafficChannelManager.getTalkerAliasManager().addAliasSummary(summary);
         return summary.toString();
     }

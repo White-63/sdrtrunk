@@ -129,7 +129,7 @@ public class HistoryControls<T> extends HBox
     /**
      * Shows the filter editor.
      */
-    private void showFilterEditor()
+    public void showFilterEditor()
     {
         FilterSet<T> filterSet = mFilterSet;
 

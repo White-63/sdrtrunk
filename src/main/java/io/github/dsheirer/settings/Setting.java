@@ -336,6 +336,7 @@ public enum Setting
      */
     public enum Window
     {
+        AUDIO_RECORDING_BROWSER("audio.recording.browser"),
         CHANNEL_MAP_EDITOR("channel.map"),
         ICON_MANAGER("icon.manager"),
         JMBE_EDITOR("jmbe.editor"),

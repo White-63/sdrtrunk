@@ -51,6 +51,7 @@ import io.github.dsheirer.module.decode.event.DecodeEvent;
 import io.github.dsheirer.module.decode.event.DecodeEventDuplicateDetector;
 import io.github.dsheirer.module.decode.event.DecodeEventType;
 import io.github.dsheirer.module.decode.event.IDecodeEvent;
+import io.github.dsheirer.module.decode.event.ActivitySummary;
 import io.github.dsheirer.module.decode.event.IDecodeEventProvider;
 import io.github.dsheirer.module.decode.p25.identifier.channel.APCO25Channel;
 import io.github.dsheirer.module.decode.p25.identifier.channel.APCO25ExplicitChannel;
@@ -75,9 +76,12 @@ import io.github.dsheirer.source.config.SourceConfigTuner;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedTransferQueue;
 import java.util.concurrent.locks.ReentrantLock;
@@ -175,6 +179,58 @@ public class P25TrafficChannelManager extends TrafficChannelManager implements I
     public TalkerAliasManager getTalkerAliasManager()
     {
         return mTalkerAliasManager;
+    }
+
+    /**
+     * Adds currently active P25 traffic-channel grants to the decoder activity summary.
+     * Values are derived only from received channel grant and traffic-channel state.
+     */
+    public void addActiveTrafficSummary(ActivitySummary summary)
+    {
+        summary.section("Active Traffic");
+        ActivitySummary.Table table = summary.table("Frequency", "Timeslot", "Call", "Radio ID",
+            "Talkgroup", "Encryption", "Started");
+        Map<Long,P25ChannelEventTracker> trackers = new LinkedHashMap<>();
+        long timestamp = System.currentTimeMillis();
+
+        mLock.lock();
+        try
+        {
+            trackers.putAll(mTS1ChannelGrantEventMap);
+            trackers.putAll(mTS2ChannelGrantEventMap);
+        }
+        finally
+        {
+            mLock.unlock();
+        }
+
+        SimpleDateFormat timestampFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+
+        for(Map.Entry<Long,P25ChannelEventTracker> entry: trackers.entrySet())
+        {
+            P25ChannelEventTracker tracker = entry.getValue();
+
+            if(tracker == null || tracker.isStale(timestamp))
+            {
+                continue;
+            }
+
+            P25ChannelGrantEvent event = tracker.getEvent();
+            IdentifierCollection identifiers = event.getIdentifierCollection();
+            Identifier radio = identifiers != null ? identifiers.getFromIdentifier() : null;
+            Identifier talkgroup = identifiers != null ? identifiers.getToIdentifier() : null;
+            IChannelDescriptor descriptor = event.getChannelDescriptor();
+            long frequency = descriptor != null && descriptor.getDownlinkFrequency() > 0 ?
+                descriptor.getDownlinkFrequency() : entry.getKey();
+
+            table.row(ActivitySummary.mhz(frequency),
+                event.getTimeslot() >= 0 ? "TS " + event.getTimeslot() : "Unknown",
+                event.getEventType() != null ? event.getEventType().getLabel() : "Call",
+                radio != null ? radio.toString() : "Unknown",
+                talkgroup != null ? talkgroup.toString() : "Unknown",
+                tracker.isEncrypted() ? "ENCRYPTED" : "Clear",
+                event.getTimeStart() > 0 ? timestampFormat.format(new Date(event.getTimeStart())) : "Unknown");
+        }
     }
 
     /**

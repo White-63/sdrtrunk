@@ -37,11 +37,14 @@ import io.github.dsheirer.gui.icon.ViewIconManagerRequest;
 import io.github.dsheirer.gui.map.MapView;
 import io.github.dsheirer.gui.nowplaying.NowPlayingView;
 import io.github.dsheirer.gui.playlist.ViewPlaylistRequest;
+import io.github.dsheirer.gui.playlist.PlaylistEditor;
 import io.github.dsheirer.gui.playlist.radioreference.RadioReferencePlaylistActions;
 import io.github.dsheirer.gui.settings.ViewSettingsEditorRequest;
 import io.github.dsheirer.gui.spectrum.MainSpectralDisplay;
 import io.github.dsheirer.gui.theme.ThemeManager;
 import io.github.dsheirer.gui.viewer.ViewRecordingViewerRequest;
+import io.github.dsheirer.gui.viewer.ViewAudioRecordingBrowserRequest;
+import io.github.dsheirer.gui.viewer.DailyRadioActivityReportDialog;
 import io.github.dsheirer.icon.IconModel;
 import io.github.dsheirer.map.MapService;
 import io.github.dsheirer.monitor.DiagnosticMonitor;
@@ -203,7 +206,7 @@ public class MainWindow
         mResourceMonitor = resourceMonitor;
         mDiagnosticMonitor = diagnosticMonitor;
         mExitHandler = exitHandler;
-        mTitle = SystemProperties.getInstance().getApplicationName();
+        mTitle = "sdrtrunk - Tyler White";
         mSpectralDivider = clamp(Setting.MAIN_WINDOW_SPECTRAL_DIVIDER.getDouble(DEFAULT_SPECTRAL_DIVIDER));
         mBroadcastFraction = clamp(Setting.MAIN_WINDOW_BROADCAST_DIVIDER.getDouble(DEFAULT_BROADCAST_FRACTION));
 
@@ -581,9 +584,11 @@ public class MainWindow
         mNowPlayingTab = new Tab("Now Playing", mNowPlayingView);
         Tab map = new Tab("Map", mapView);
         mTunersTab = new Tab("Tuners", new io.github.dsheirer.source.tuner.ui.TunerView(mTunerManager,
-            mSettings));
+            mPlaylistManager, mSettings));
+        Tab playlistEditor = new Tab("Playlist Editor",
+            new PlaylistEditor(mPlaylistManager, mTunerManager, mSettings));
 
-        mTabPane.getTabs().addAll(mNowPlayingTab, map, mTunersTab);
+        mTabPane.getTabs().addAll(mNowPlayingTab, map, mTunersTab, playlistEditor);
         mTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         mTabPane.getStyleClass().add("main-tab-pane");
     }
@@ -813,6 +818,9 @@ public class MainWindow
         iconManager.setOnAction(event -> MyEventBus.getGlobalEventBus().post(new ViewIconManagerRequest()));
         MenuItem recordingViewer = new MenuItem("Message Recording Viewer (.bits)", icon(FontAwesome.BRAILLE));
         recordingViewer.setOnAction(event -> MyEventBus.getGlobalEventBus().post(new ViewRecordingViewerRequest()));
+        MenuItem audioRecordingBrowser = new MenuItem("Recorded Calls - Audio Playback", icon(FontAwesome.PLAY_CIRCLE_O));
+        audioRecordingBrowser.setOnAction(event ->
+            MyEventBus.getGlobalEventBus().post(new ViewAudioRecordingBrowserRequest()));
 
         MenuItem processingReport = new MenuItem("Processing Diagnostic Report");
         processingReport.setOnAction(event -> createReport("Processing Status Report",
@@ -820,9 +828,14 @@ public class MainWindow
         MenuItem threadDumpReport = new MenuItem("Thread Dump Report");
         threadDumpReport.setOnAction(event -> createReport("Thread Dump Report",
             mDiagnosticMonitor::generateThreadDumpReport));
-        Menu reports = new Menu("Reports", icon(FontAwesome.LIST_ALT), processingReport, threadDumpReport);
+        MenuItem dailyRadioActivityReport = new MenuItem("Daily Radio Activity...");
+        dailyRadioActivityReport.setOnAction(event -> new DailyRadioActivityReportDialog(mStage,
+            mSettings.getDirectorySettings().getDirectoryEventLog()).show());
+        Menu reports = new Menu("Reports", icon(FontAwesome.LIST_ALT), dailyRadioActivityReport,
+            processingReport, threadDumpReport);
 
-        Menu tools = new Menu("Tools", null, playlistEditor, iconManager, recordingViewer, new SeparatorMenuItem(),
+        Menu tools = new Menu("Tools", null, playlistEditor, iconManager, audioRecordingBrowser, recordingViewer,
+            new SeparatorMenuItem(),
             reports);
 
         //Help
@@ -862,6 +875,10 @@ public class MainWindow
         Button recordings = toolbarButton(FontAwesome.FOLDER_OPEN_O, "Recordings",
             "Open the audio recordings folder", null);
         recordings.setOnAction(event -> openFolder(() -> mSettings.getDirectorySettings().getDirectoryRecording()));
+        Button recordingPlayback = toolbarButton(FontAwesome.PLAY_CIRCLE_O, "Playback",
+            "Browse and play recorded calls", null);
+        recordingPlayback.setOnAction(event ->
+            MyEventBus.getGlobalEventBus().post(new ViewAudioRecordingBrowserRequest()));
 
         ToggleButton compact = toolbarToggle(FontAwesome.COMPRESS, "Compact",
             "Compact view: toolbar and audio only", COMPACT_VIEW_SHORTCUT, mCompactMenuItem);
@@ -872,10 +889,11 @@ public class MainWindow
         spectrum.disableProperty().bind(mCompactMenuItem.selectedProperty());
         streaming.disableProperty().bind(mCompactMenuItem.selectedProperty());
 
-        mToolbarButtons.addAll(List.of(playlistEditor, settings, spectrum, streaming, capture, recordings, compact));
+        mToolbarButtons.addAll(List.of(playlistEditor, settings, spectrum, streaming, capture, recordings,
+            recordingPlayback, compact));
 
         ToolBar toolBar = new ToolBar(playlistEditor, settings, new Separator(), spectrum, streaming,
-            new Separator(), capture, recordings, new Separator(), compact);
+            new Separator(), capture, recordings, recordingPlayback, new Separator(), compact);
         toolBar.getStyleClass().add("main-toolbar");
 
         CheckMenuItem labels = new CheckMenuItem("Show Labels");
@@ -1140,7 +1158,7 @@ public class MainWindow
         sb.append("Processors: ").append(Runtime.getRuntime().availableProcessors()).append("  Max memory: ")
             .append(Runtime.getRuntime().maxMemory() / (1024 * 1024)).append(" MB\n");
         String jmbe = Setting.JMBE_LIBRARY_PATH.get(null);
-        sb.append("JMBE library: ").append(jmbe != null && !jmbe.isBlank() ? jmbe : "not configured").append("\n");
+        sb.append("JMBE: ").append(jmbe != null && !jmbe.isBlank() ? "INSTALLED - " + jmbe : "MISSING - configure/select a JMBE 3.0.0+ jar").append("\n");
 
         sb.append("Application folder: ").append(mSettings.getDirectorySettings().getDirectoryApplicationRoot())
             .append("\n");
@@ -1153,7 +1171,7 @@ public class MainWindow
         text.setPrefColumnCount(60);
 
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("About sdrtrunk");
+        alert.setTitle("About sdrtrunk - Tyler White");
         alert.setHeaderText(mTitle);
         ApplicationIcons.getFxImages().stream().filter(image -> image.getWidth() >= 64).findFirst()
             .ifPresent(image -> {
@@ -1164,8 +1182,14 @@ public class MainWindow
             });
         Hyperlink website = new Hyperlink(WEBSITE_URL);
         website.setOnAction(event -> browse(WEBSITE_URL));
+        Label custom = new Label("Custom build for Tyler White");
         Label license = new Label("Copyright (C) 2014-2026 Dennis Sheirer.  Licensed under the GNU GPL v3.");
-        alert.getDialogPane().setContent(new VBox(8, text, new HBox(4, new Label("Website:"), website), license));
+        Label ottawa = new Label("Ottawa P25: use an 800 MHz antenna tuned around 850 MHz for 866–868 MHz " +
+            "traffic. An 800 MHz band-pass filter between the antenna and SDR helps reduce overload and interference.");
+        ottawa.setWrapText(true);
+        ottawa.setMaxWidth(600);
+        alert.getDialogPane().setContent(new VBox(8, text, new HBox(4, new Label("Website:"), website),
+            custom, ottawa, license));
         ButtonType copy = new ButtonType("Copy Details", ButtonBar.ButtonData.LEFT);
         alert.getButtonTypes().add(copy);
         alert.initOwner(mStage);

@@ -387,9 +387,14 @@ public class MapView extends SplitPane
         TableColumn<PlottableEntityHistory,String> list = new TableColumn<>("List");
         list.setCellValueFactory(cell ->
             new ReadOnlyStringWrapper(PlottableEntityModel.getAliasListName(cell.getValue())));
-        mTrackTable.getColumns().addAll(List.of(id, alias, list));
+        TableColumn<PlottableEntityHistory,String> talkgroup = new TableColumn<>("Talkgroup");
+        talkgroup.setCellValueFactory(cell -> {
+            Identifier to = cell.getValue().getIdentifierCollection().getToIdentifier();
+            return new ReadOnlyStringWrapper(to != null ? to.toString() : "");
+        });
+        mTrackTable.getColumns().addAll(List.of(id, alias, talkgroup, list));
         mTrackTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        mTrackTable.setPlaceholder(new Label("No tracks"));
+        mTrackTable.setPlaceholder(new Label("No location data received"));
         mTrackTable.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
         SortedList<PlottableEntityHistory> sorted = new SortedList<>(mTracks);
